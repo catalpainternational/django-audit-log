@@ -13,14 +13,14 @@ value up again and tries once more.
 from __future__ import annotations
 
 import threading
-from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
 
 from asgiref.sync import sync_to_async
-from django.db import IntegrityError, connection, models, transaction
+from django.db import IntegrityError, connection, transaction
 
 from django_audit_log.conf import get_user_agent_parser
 from django_audit_log.models import AccessLog, LogIpAddress, LogPath, LogSessionKey, LogUser, LogUserAgent, sha256_hex
+from django_audit_log.user_agent import parsed_fields
 
 if TYPE_CHECKING:
     from django_audit_log.protocols import RequestRecord
@@ -63,20 +63,6 @@ def get_or_create_id(model: Any, lookup: dict[str, Any], defaults: dict[str, Any
     transaction.
     """
     return model.objects.get_or_create(**lookup, defaults=defaults or {})[0].pk
-
-
-def fit_to_columns(model: type[models.Model], values: dict[str, Any]) -> dict[str, Any]:
-    """The values, with text cut to its column's max_length.
-
-    A parser can return a device model longer than its column, and Postgres refuses the
-    insert, so that user agent would never be logged.
-    """
-    fitted = dict(values)
-    for name, value in values.items():
-        limit = getattr(model._meta.get_field(name), "max_length", None)
-        if isinstance(value, str) and limit is not None:
-            fitted[name] = value[:limit]
-    return fitted
 
 
 class DatabaseWriter:
@@ -182,5 +168,5 @@ class DatabaseWriter:
         existing = LogUserAgent.objects.filter(sha256=key).values_list("pk", flat=True).first()
         if existing is not None:
             return existing
-        parsed = fit_to_columns(LogUserAgent, asdict(get_user_agent_parser().parse(user_agent)))
+        parsed = parsed_fields(get_user_agent_parser().parse(user_agent))
         return get_or_create_id(LogUserAgent, {"sha256": key}, {"user_agent": user_agent, **parsed})

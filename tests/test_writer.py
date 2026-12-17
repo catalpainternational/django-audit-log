@@ -21,7 +21,7 @@ from django_audit_log.models import (
     sha256_hex,
 )
 from django_audit_log.protocols import ParsedUserAgent, RequestRecord
-from django_audit_log.writer import DatabaseWriter, RememberedIds, fit_to_columns
+from django_audit_log.writer import DatabaseWriter, RememberedIds
 from tests.writes_support import FakeParser, writes_settings  # noqa: F401 - a fixture
 
 pytestmark = pytest.mark.usefixtures("writes_settings")
@@ -216,8 +216,3 @@ def test_long_parsed_values_are_cut_to_their_columns(monkeypatch):
     DatabaseWriter().write(RECORD)
     agent = LogUserAgent.objects.get()
     assert (len(agent.device_model), len(agent.browser)) == (100, 100)
-
-
-def test_fit_to_columns_leaves_short_and_non_text_values():
-    values = {"browser": "Firefox", "is_bot": True, "device_type": DeviceType.MOBILE}
-    assert fit_to_columns(LogUserAgent, values) == values
