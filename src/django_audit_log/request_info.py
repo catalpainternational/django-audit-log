@@ -14,7 +14,9 @@ import re
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
+from django.contrib.auth import SESSION_KEY, get_user_model
 from django.utils import timezone
+from django.utils.functional import SimpleLazyObject, empty
 
 from django_audit_log.models import LogSessionKey
 from django_audit_log.protocols import RequestRecord
@@ -36,6 +38,9 @@ SCRUBBED = "[scrubbed]"
 # Longer user agents, paths and header values are cut to this many characters. Real ones
 # are under 500; anything longer is a client stuffing the request.
 MAX_TEXT = 2048
+# Form and query fields kept per request part, and values kept per field.
+MAX_FIELDS = 100
+FIELDS_LEFT_OUT = "[fields left out]"
 
 
 # LogUser.user_name's column; a custom user model can allow longer names.
@@ -105,15 +110,22 @@ def is_sensitive(name: str, patterns: tuple[str, ...]) -> bool:
 def scrub(query: QueryDict, patterns: tuple[str, ...]) -> dict[str, Any]:
     """A plain dict of the fields, with sensitive ones replaced by ``[scrubbed]``.
 
-    A field with one value is stored as that value, one with several as a list.
+    A field with one value is stored as that value, one with several as a list. Names
+    and values are cut to ``MAX_TEXT``, and at most ``MAX_FIELDS`` fields and
+    ``MAX_FIELDS`` values per field are kept, so a client cannot store megabytes per
+    request; a cut part says how many fields it left out under ``FIELDS_LEFT_OUT``.
     """
     result: dict[str, Any] = {}
-    for name, values in query.lists():
+    fields = list(query.lists())
+    for name, values in fields[:MAX_FIELDS]:
+        key = clean_text(name, MAX_TEXT)
         if is_sensitive(name, patterns):
-            result[clean_text(name)] = SCRUBBED
+            result[key] = SCRUBBED
         else:
-            cleaned = [clean_text(value) for value in values]
-            result[clean_text(name)] = cleaned[0] if len(cleaned) == 1 else cleaned
+            cleaned = [clean_text(value, MAX_TEXT) for value in values[:MAX_FIELDS]]
+            result[key] = cleaned[0] if len(cleaned) == 1 else cleaned
+    if len(fields) > MAX_FIELDS:
+        result[FIELDS_LEFT_OUT] = len(fields) - MAX_FIELDS
     return result
 
 
@@ -169,9 +181,39 @@ def path_only(url: str) -> str | None:
 
 
 def session_key_hash(request: HttpRequest) -> str | None:
+    """The HMAC of the session's key, for a session that exists.
+
+    Until a session is loaded, ``session_key`` is whatever the client's cookie says.
+    Loading it (``keys()``) clears the key when no such session exists, so a made-up
+    cookie is not recorded as a session.
+    """
     session = getattr(request, "session", None)
-    key = getattr(session, "session_key", None)
+    if session is None:
+        return None
+    session.keys()
+    key = session.session_key
     return LogSessionKey.hash_key(key) if key else None
+
+
+def user_of(request: HttpRequest, user: Any) -> Any:
+    """The signed-in user, read without side effects on the response.
+
+    When nothing in the request has loaded ``request.user`` yet, loading it now could
+    change the session: after a SECRET_KEY rotation, Django gives the session a new key
+    when it loads the user, but the session cookie has already been written to the
+    response, so the user would be signed out. Instead, the user's id is read from the
+    session and the user looked up by it. That skips Django's check that the session's
+    password hash is current, so a session made stale by a password change is still
+    attributed to its user; such a request was not served as that user.
+    """
+    if not isinstance(user, SimpleLazyObject) or user._wrapped is not empty:
+        return user
+    session = getattr(request, "session", None)
+    user_id = session.get(SESSION_KEY) if session is not None else None
+    if user_id is None:
+        return None
+    model = get_user_model()
+    return model._default_manager.filter(pk=model._meta.pk.to_python(user_id)).first()
 
 
 def user_fields(user: AbstractBaseUser | AnonymousUser | None, store_username: bool) -> tuple[str | None, str]:
@@ -200,7 +242,9 @@ def build_record(
     request out of the log by sending something that makes one of those reads fail. A
     part that fails is left empty and the row is still written.
     """
-    user_pk, user_name = optional("user", lambda: user_fields(user, settings.store_username), (None, ""))
+    user_pk, user_name = optional(
+        "user", lambda: user_fields(user_of(request, user), settings.store_username), (None, "")
+    )
 
     path = referrer = response_url = None
     if settings.store_path:
