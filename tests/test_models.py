@@ -29,7 +29,10 @@ def test_path_get_for_returns_one_row_per_path():
     assert str(first) == "/api/items/<int:pk>/"
 
 
+@pytest.mark.django_db(transaction=True)
 async def test_path_aget_for_returns_one_row_per_path():
+    # transaction=True: the async ORM uses asgiref's thread connection, outside the
+    # test's rolled-back transaction, so only a flush removes its rows afterwards.
     first = await LogPath.aget_for("/async/")
     assert await LogPath.aget_for("/async/") == first
     assert await LogPath.objects.acount() == 1

@@ -20,7 +20,9 @@
 - `rules.py`, `request_info.py`, `writer.py`, `middleware.py`: deciding and writing.
 - `user_agent.py`, `management/commands/`: parsing, re-parsing and retention.
 - `admin/`: the admin pages.
-- `tests/`: pytest-django, settings in `tests/settings.py`.
+- `tests/`: pytest-django, settings in `tests/settings.py`. An async test that touches the
+  database needs `@pytest.mark.django_db(transaction=True)`: the async ORM writes outside the
+  test's rolled-back transaction, so without it the rows leak into later tests.
 
 ## Rules
 
