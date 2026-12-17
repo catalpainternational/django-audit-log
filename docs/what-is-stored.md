@@ -18,7 +18,7 @@ Nothing is stored for requests the rules skip.
 | `session_key` | A keyed hash (HMAC with `SECRET_KEY`) of the session key, never the key. It groups one session's requests; it cannot be used to sign in. | Pseudonymous | |
 | `ip` | The client IP. | Yes | `AUDIT_LOG_STORE_IP = False` |
 | `user_agent` | The browser's user agent and what it was parsed into. | Can identify a device | |
-| `data` | GET and POST fields, with passwords, tokens, codes, keys and similar replaced by `[scrubbed]`. JSON bodies and files are never stored. | Can be | `AUDIT_LOG_STORE_DATA = False` |
+| `data` | GET fields, and POST fields from a form post, with passwords, tokens, codes, keys and similar replaced by `[scrubbed]`. A multipart (upload) form is kept only if the view itself read it. JSON bodies and files are never stored. | Can be | `AUDIT_LOG_STORE_DATA = False` |
 | `headers` | Only the headers named in `AUDIT_LOG_HEADERS`. | Depends | Empty by default |
 | `sample_rate` | The chance this request had of being logged. | No | |
 
