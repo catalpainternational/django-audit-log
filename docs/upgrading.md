@@ -45,5 +45,6 @@ New: `AUDIT_LOG_ENABLED`, `AUDIT_LOG_STORE_IP`, `AUDIT_LOG_STORE_DATA`,
 - Anonymous requests have no user, rather than a user with id 0.
 - Sessions are stored as a keyed hash, so changing `SECRET_KEY` starts new session groups.
 - Device types are lower case: `desktop`, `mobile`, `tablet`, `bot`, `unknown`. 0.0.x
-  recorded every desktop as `Mobile`.
+  recorded every desktop as `Mobile`. The 1.0 tables start empty, so there is nothing to
+  re-parse; `reimport_user_agents` is for later ua-parser upgrades.
 - The sampling flags `in_always_log_urls` and `in_sample_urls` are gone; `sample_rate` stays.

@@ -35,6 +35,35 @@ Nothing is stored for requests the rules skip.
 ## Deleting
 
 Nothing is deleted automatically. A site chooses how long to keep the log and runs the
-purge command on a schedule (see the README). Erasing one person's log deletes their
-`LogUser` row, which deletes their requests. IP and session rows can be deleted from the
-admin; their requests stay, with that column emptied.
+purge command on a schedule, for example nightly:
+
+```bash
+python manage.py purge_audit_log --days 180          # add --dry-run to count first
+python manage.py erase_audit_log_user 42 [43 ...]    # one person's whole log
+```
+
+`purge_audit_log` deletes access logs older than `--days`, then the users, sessions, IPs,
+user agents and paths no log uses any more (paths and user agents staff marked "exclude"
+are kept). `erase_audit_log_user` deletes the user's rows and then the same unused lookup
+rows. Both work in batches (`--batch-size`, default in `--help`).
+
+IP and session rows can also be deleted from the admin; their requests stay, with that
+column emptied.
+
+Limits to know:
+
+- Both commands delete with plain SQL in batches, for speed, so Django's delete signals do
+  not fire. If one of your own models has a foreign key to an audit log table, the purge
+  fails rather than deleting your rows; point such keys at `LogUser.user_pk` by value instead.
+- A request logged while a purge runs can lose its row, and on Postgres a write that
+  commits mid-batch can stop the purge with an `IntegrityError`. Run it again; it carries on.
+- Erasing a user leaves anonymous requests from the same device or IP (before sign-in, or
+  after sign-out). Deactivate the account first so no new rows arrive.
+
+## Device types
+
+The parser is ua-parser, with `AUDIT_LOG_APP_USER_AGENTS` checked first. Known misses:
+Fire TV and Quest headsets show as tablets, Tizen TVs as mobiles, and an Android app whose
+user agent has neither `Mobile` nor `Dalvik` as a tablet; add such apps to
+`AUDIT_LOG_APP_USER_AGENTS`. After upgrading ua-parser, run
+`python manage.py reimport_user_agents` to re-parse the stored user agents.
