@@ -13,7 +13,9 @@ import pytest
 from django.contrib import admin
 from django.http import HttpResponse, HttpResponseRedirect
 from django.urls import include, path, re_path
+from django.views import View
 
+from django_audit_log.mixins import AccessLogMixin
 from django_audit_log.models import DeviceType
 from django_audit_log.protocols import ParsedUserAgent
 from django_audit_log.rules import excluded_flags
@@ -57,6 +59,16 @@ async def async_item(request: HttpRequest, pk: int) -> HttpResponse:
     return HttpResponse("async ok")
 
 
+class MixinView(AccessLogMixin, View):
+    def get(self, request: HttpRequest) -> HttpResponse:
+        return HttpResponse("mixin")
+
+
+class AsyncMixinView(AccessLogMixin, View):
+    async def get(self, request: HttpRequest) -> HttpResponse:
+        return HttpResponse("async mixin")
+
+
 nested = [path("things/<slug:slug>/", item, {"pk": 0})]
 
 urlpatterns = [
@@ -66,6 +78,8 @@ urlpatterns = [
     path("redirect/", redirect),
     path("boom/", boom),
     path("async/<int:pk>/", async_item),
+    path("mixin/", MixinView.as_view()),
+    path("async-mixin/", AsyncMixinView.as_view()),
     path("api/", include(nested)),
     re_path(r"^legacy/(?P<pk>\d+)/$", item),
 ]
