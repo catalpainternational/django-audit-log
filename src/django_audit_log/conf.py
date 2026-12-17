@@ -36,8 +36,10 @@ DEFAULT_SCRUB_PATTERNS = ("pass", "token", "otp", "secret", "code", "key", "csrf
 class AppUserAgent:
     """A client the parser cannot know, such as a project's own Android app.
 
-    ``pattern`` is a regular expression searched for in the user agent. Its first group,
-    if it has one, is taken as the app's version.
+    ``pattern`` is a regular expression searched for in the user agent. A group named
+    ``version`` is the app's version (otherwise the first group, if there is one), and a
+    group named ``model`` is the device model. ``device_type`` is one of the DeviceType
+    values: desktop, mobile, tablet, bot or unknown.
     """
 
     name: str
@@ -128,6 +130,15 @@ class AuditLogSettings:
                     re.compile(pattern)
                 except re.error as error:
                     raise ImproperlyConfigured(f"{PREFIX}{setting}: {pattern!r} is not a valid regex ({error})")
+        from django_audit_log.models import DeviceType  # models need the app registry; conf must not
+
+        device_types = {choice.value for choice in DeviceType}
+        for app in self.app_user_agents:
+            if app.device_type not in device_types:
+                raise ImproperlyConfigured(
+                    f"{PREFIX}APP_USER_AGENTS: {app.name!r} has device_type {app.device_type!r};"
+                    f" use one of {', '.join(sorted(device_types))}"
+                )
 
 
 _BOOLS = {"enabled", "exclude_bots", "store_ip", "store_path", "store_data", "store_username"}

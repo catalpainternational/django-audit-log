@@ -81,6 +81,7 @@ def test_app_user_agents_from_dicts():
         ("AUDIT_LOG_APP_USER_AGENTS", [{"name": "x", "pattern": "("}], "not a valid regex"),
         ("AUDIT_LOG_APP_USER_AGENTS", [{"name": "x"}], "pattern"),
         ("AUDIT_LOG_APP_USER_AGENTS", ["x"], "dicts with name and pattern"),
+        ("AUDIT_LOG_APP_USER_AGENTS", [{"name": "x", "pattern": "x", "device_type": "Mobile"}], "use one of"),
     ],
 )
 def test_bad_values_are_refused_with_the_setting_name(name, value, message):
