@@ -1,0 +1,23 @@
+{% comment %}Bar charts for the audit log admin. Every label is escaped by the template engine.{% endcomment %}
+{% if charts %}
+<div class="dal-charts">
+  {% for chart in charts %}
+  <section class="dal-chart">
+    <h3>{{ chart.title }}</h3>
+    <table>
+      {% for bar in chart.bars %}
+      <tr>
+        <th scope="row">{{ bar.label }}</th>
+        <td><meter min="0" max="{{ chart.total }}" value="{{ bar.count }}" title="{{ bar.percent }}%">{{ bar.percent }}%</meter></td>
+        <td class="dal-number">{{ bar.count }}</td>
+        <td class="dal-number">{{ bar.percent }}%</td>
+      </tr>
+      {% endfor %}
+    </table>
+    <p class="dal-note">{{ chart.total }} requests{% if chart.others %}; {{ chart.others }} more not shown{% endif %}.</p>
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+<p class="dal-note">{{ empty }}</p>
+{% endif %}
