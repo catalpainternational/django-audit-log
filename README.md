@@ -13,7 +13,7 @@ Add `django_audit_log` to your `INSTALLED_APPS` setting:
 ```python
 INSTALLED_APPS = [
     # ...
-    'django_audit_log',
+    "django_audit_log",
     # ...
 ]
 ```
@@ -45,8 +45,8 @@ You can configure certain IP addresses to be excluded from logging entirely:
 ```python
 # IP addresses that will never be logged (default: ["127.0.0.1"])
 AUDIT_LOG_EXCLUDED_IPS = [
-    "127.0.0.1",      # Local development
-    "10.0.0.5",       # Internal monitoring service
+    "127.0.0.1",  # Local development
+    "10.0.0.5",  # Internal monitoring service
     "192.168.1.100",  # Load balancer health checks
 ]
 ```
@@ -66,14 +66,14 @@ AUDIT_LOG_SAMPLE_RATE = 0.25
 
 # URLs that will ALWAYS be logged (no sampling applied)
 AUDIT_LOG_ALWAYS_LOG_URLS = [
-    r'^/admin/.*',    # Always log admin URLs
-    r'^/checkout/.*', # Always log checkout process
+    r"^/admin/.*",  # Always log admin URLs
+    r"^/checkout/.*",  # Always log checkout process
 ]
 
 # URLs that will be SAMPLED at the configured sample rate
 AUDIT_LOG_SAMPLE_URLS = [
-    r'^/api/v1/.*',      # Sample API calls
-    r'^/products/.*',    # Sample product pages
+    r"^/api/v1/.*",  # Sample API calls
+    r"^/products/.*",  # Sample product pages
 ]
 ```
 
@@ -112,16 +112,16 @@ AUDIT_LOG_SAMPLE_RATE = 0.05  # Only sample 5% of eligible requests
 
 # Always log security-critical operations
 AUDIT_LOG_ALWAYS_LOG_URLS = [
-    r'^/admin/.*',             # Admin panel activity
-    r'^/api/v1/payment/.*',    # Payment processing
-    r'^/auth/login.*',         # Login attempts
-    r'^/auth/password/reset.*', # Password resets
+    r"^/admin/.*",  # Admin panel activity
+    r"^/api/v1/payment/.*",  # Payment processing
+    r"^/auth/login.*",  # Login attempts
+    r"^/auth/password/reset.*",  # Password resets
 ]
 
 # Sample a small percentage of regular user activity
 AUDIT_LOG_SAMPLE_URLS = [
-    r'^/api/.*',               # API calls
-    r'^/user/profile/.*',      # User profile activity
+    r"^/api/.*",  # API calls
+    r"^/user/profile/.*",  # User profile activity
 ]
 ```
 
@@ -135,18 +135,18 @@ AUDIT_LOG_SAMPLE_RATE = 0.3  # Sample 30% of eligible requests
 
 # Always log security-sensitive paths
 AUDIT_LOG_ALWAYS_LOG_URLS = [
-    r'^/admin/.*',             # Admin actions
-    r'^/auth/.*',              # All authentication activity
-    r'^/api/v1/users/.*',      # User management API
-    r'^/settings/.*',          # Account settings changes
-    r'^/billing/.*',           # Billing information
+    r"^/admin/.*",  # Admin actions
+    r"^/auth/.*",  # All authentication activity
+    r"^/api/v1/users/.*",  # User management API
+    r"^/settings/.*",  # Account settings changes
+    r"^/billing/.*",  # Billing information
 ]
 
 # Sample other important user interactions
 AUDIT_LOG_SAMPLE_URLS = [
-    r'^/api/.*',               # Other API endpoints
-    r'^/download/.*',          # File downloads
-    r'^/upload/.*',            # File uploads
+    r"^/api/.*",  # Other API endpoints
+    r"^/download/.*",  # File downloads
+    r"^/upload/.*",  # File uploads
 ]
 ```
 
@@ -160,13 +160,13 @@ AUDIT_LOG_SAMPLE_RATE = 1.0  # 100% sampling
 
 # Critical paths to always check during development
 AUDIT_LOG_ALWAYS_LOG_URLS = [
-    r'^/admin/.*',            # Admin functionality
+    r"^/admin/.*",  # Admin functionality
 ]
 
 # Log most application paths for debugging
 AUDIT_LOG_SAMPLE_URLS = [
-    r'^/api/.*',              # API endpoints
-    r'^/.*',                  # All other paths
+    r"^/api/.*",  # API endpoints
+    r"^/.*",  # All other paths
 ]
 ```
 
@@ -180,13 +180,13 @@ AUDIT_LOG_SAMPLE_RATE = 0.1
 
 # Only always log admin actions
 AUDIT_LOG_ALWAYS_LOG_URLS = [
-    r'^/admin/.*',
+    r"^/admin/.*",
 ]
 
 # Sample user account-related activities
 AUDIT_LOG_SAMPLE_URLS = [
-    r'^/user/.*',
-    r'^/account/.*',
+    r"^/user/.*",
+    r"^/account/.*",
 ]
 ```
 
@@ -197,7 +197,7 @@ The simplest way to use django-audit-log is to include the AccessLogMiddleware i
 ```python
 MIDDLEWARE = [
     # ...
-    'django_audit_log.middleware.AccessLogMiddleware',
+    "django_audit_log.middleware.AccessLogMiddleware",
     # ...
 ]
 ```
@@ -229,6 +229,7 @@ You can use the AccessLogMixin in your views:
 from django_audit_log.mixins import AccessLogMixin
 from django.views.generic import DetailView
 
+
 class MyView(AccessLogMixin, DetailView):
     # Your view code here
     pass
@@ -239,9 +240,10 @@ Or manually log requests:
 ```python
 from django_audit_log.models import AccessLog
 
+
 def my_view(request):
     # Your view code here
-    response = HttpResponse('Hello, world!')
+    response = HttpResponse("Hello, world!")
     AccessLog.from_request(request, response)
     return response
 ```
