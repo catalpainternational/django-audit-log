@@ -280,13 +280,23 @@ class ExclusionMixin(AuditLogAdmin):
             raise PermissionDenied
         obj = self.get_object_or_404(request, object_id)
         excluded = not getattr(obj, self.exclusion_field)
-        self.model._default_manager.filter(pk=obj.pk).update(**{self.exclusion_field: excluded})
+        self._save_excluded([obj], excluded)
         state = "no longer logged" if excluded else "logged again"
         self.message_user(request, f"Requests for {obj} are {state}.", messages.SUCCESS)
         return HttpResponseRedirect(self.change_url(obj))
 
+    def _save_excluded(self, rows: Any, excluded: bool) -> int:
+        """Saves each row, rather than one UPDATE, so post_save tells the request rules at once."""
+        changed = 0
+        with transaction.atomic():
+            for row in rows:
+                setattr(row, self.exclusion_field, excluded)
+                row.save(update_fields=[self.exclusion_field])
+                changed += 1
+        return changed
+
     def _set_excluded(self, request: HttpRequest, queryset: QuerySet[Any], excluded: bool) -> None:
-        changed = queryset.update(**{self.exclusion_field: excluded})
+        changed = self._save_excluded(queryset, excluded)
         state = "no longer logged" if excluded else "logged again"
         self.message_user(request, f"{changed} rows are {state}.", messages.SUCCESS)
 

@@ -10,6 +10,7 @@ from django.contrib import admin
 from django.contrib.auth.models import Permission, User
 from django.db import connection
 from django.db.models import OuterRef, Q
+from django.db.models.signals import post_save
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -478,3 +479,26 @@ def test_active_filter_keeps_users_seen_in_the_window(superuser_client):
     AccessLog.objects.create(method="GET", user=stale, timestamp=timezone.now() - timedelta(days=40))
     changelist = superuser_client.get(reverse("admin:django_audit_log_loguser_changelist"), {"active": "30"})
     assert list(changelist.context["cl"].result_list) == [recent]
+
+
+@pytest.mark.parametrize("model", [LogPath, LogUserAgent])
+def test_exclusion_changes_send_post_save(superuser_client, model):
+    """The request rules cache the exclusion flags and drop the cache on post_save."""
+    make_logs(1)
+    obj = model.objects.get()
+    name = model._meta.model_name
+    saved: list[object] = []
+
+    def receiver(instance, **_):
+        saved.append(instance.pk)
+
+    post_save.connect(receiver, sender=model)
+    try:
+        superuser_client.post(reverse(f"admin:django_audit_log_{name}_toggle_exclusion", args=[obj.pk]))
+        superuser_client.post(
+            reverse(f"admin:django_audit_log_{name}_changelist"),
+            {"action": "include_action", "_selected_action": [obj.pk]},
+        )
+    finally:
+        post_save.disconnect(receiver, sender=model)
+    assert saved == [obj.pk, obj.pk]
