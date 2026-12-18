@@ -17,7 +17,7 @@ wheels = [
 
 [[package]]
 name = "catalpa-django-audit-log"
-version = "1.0.0"
+version = "1.0.0b1"
 source = { editable = "." }
 default-groups = ["dev", "testing"]
 dependencies = [

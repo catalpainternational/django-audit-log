@@ -25,7 +25,7 @@ a foreign key to any of this package's tables makes the delete fail rather than 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from django.db.models import Exists, OuterRef, Q
 
@@ -66,10 +66,15 @@ def delete_in_batches(queryset: QuerySet[Model], batch_size: int = DEFAULT_BATCH
     if batch_size < 1:
         raise ValueError("batch_size must be at least 1")
     total = 0
+    last_pk: Any = None
     while True:
-        batch = list(queryset.order_by("pk").values_list("pk", flat=True)[:batch_size])
+        # Each batch starts after the last one, so rows that stay (lookup rows still in
+        # use) are checked once, not again for every batch.
+        remaining = queryset if last_pk is None else queryset.filter(pk__gt=last_pk)
+        batch = list(remaining.order_by("pk").values_list("pk", flat=True)[:batch_size])
         if not batch:
             return total
+        last_pk = batch[-1]
         # _raw_delete is Django's own one-statement delete, used by delete() when nothing
         # cascades; it is not public API, so the tests pin its behaviour.
         total += queryset.filter(pk__in=batch)._raw_delete(queryset.db)
