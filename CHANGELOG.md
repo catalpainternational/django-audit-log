@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 (unreleased)
+## 1.0.0b1 (18 December 2026)
 
 A rewrite. Upgrading from 0.0.x starts the audit log tables over; see docs/upgrading.md.
 
