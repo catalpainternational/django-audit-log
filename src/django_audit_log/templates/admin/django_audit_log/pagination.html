@@ -1,0 +1,15 @@
+{% load admin_list %}
+{% load i18n %}
+{% comment %}Django's pagination, except that a capped count shows as "10000+" rather than a figure the page never worked out.{% endcomment %}
+<nav class="paginator" aria-labelledby="pagination">
+    <h2 id="pagination" class="visually-hidden">{% blocktranslate with name=cl.opts.verbose_name_plural %}Pagination {{ name }}{% endblocktranslate %}</h2>
+    {% if pagination_required %}
+    <ul>
+    {% for i in page_range %}
+        <li>{% paginator_number cl i %}</li>
+    {% endfor %}
+    </ul>
+    {% endif %}
+{% if cl.paginator.count_is_capped %}{{ cl.paginator.count|add:"-1" }}+ {{ cl.opts.verbose_name_plural }}{% else %}{{ cl.result_count }} {% if cl.result_count == 1 %}{{ cl.opts.verbose_name }}{% else %}{{ cl.opts.verbose_name_plural }}{% endif %}{% endif %}
+{% if show_all_url %}<a href="{{ show_all_url }}" class="showall">{% translate 'Show all' %}</a>{% endif %}
+</nav>

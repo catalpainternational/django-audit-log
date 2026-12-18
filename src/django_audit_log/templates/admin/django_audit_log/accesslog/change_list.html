@@ -1,9 +1,11 @@
 {% extends "admin/change_list.html" %}
-{% load i18n admin_urls %}
-
-{% block content %}
-  {% if user_agent_summary %}
-    {{ user_agent_summary|safe }}
+{% comment %}The device charts for the last days, above the list, when the list is not filtered.{% endcomment %}
+{% block result_list %}
+  {% if device_summary %}
+  <details class="dal-summary" open>
+    <summary>Browsers, systems and devices, last {{ device_summary_days }} days</summary>
+    {{ device_summary }}
+  </details>
   {% endif %}
   {{ block.super }}
 {% endblock %}
