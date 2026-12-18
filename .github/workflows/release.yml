@@ -1,0 +1,43 @@
+name: Release
+
+# Builds the package from a tag and uploads it to PyPI through trusted publishing (no
+# token): PyPI trusts this file, in the "pypi" environment, of this repository.
+# Runs when a GitHub release is published, or by hand for a tag that already exists.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The tag to build and upload, such as v1.0.0b1"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  pypi:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.13"
+      - name: Check the tag names the package's version
+        run: |
+          version="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          if [ "$TAG" != "v$version" ]; then
+            echo "Tag $TAG does not match version $version in pyproject.toml" >&2
+            exit 1
+          fi
+      - run: uv build
+      - run: uv publish --trusted-publishing always
