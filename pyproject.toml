@@ -2,7 +2,7 @@
 name = "catalpa-django-audit-log"
 version = "1.0.0"
 description = "Log who used a Django site, from which device and browser, with a parsed user agent table and admin charts"
-authors = [{ name = "Josh Brooks" }]
+authors = [{ name = "Josh Brooks", email = "josh@catalpa.io" }]
 maintainers = [{ name = "Catalpa International" }]
 readme = { file = "README.md", content-type = "text/markdown" }
 license = { file = "LICENSE" }
