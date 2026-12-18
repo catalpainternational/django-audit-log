@@ -18,5 +18,7 @@ A rewrite. Upgrading from 0.0.x starts the audit log tables over; see docs/upgra
   `AUDIT_LOG_STORE_DATA`, `AUDIT_LOG_STORE_USERNAME` and `AUDIT_LOG_HEADERS` choose what is kept.
 - Form fields matching `AUDIT_LOG_SCRUB_PATTERNS` (passwords, tokens, codes…) are scrubbed.
 - The route pattern is stored instead of the raw path.
+- A request's user is the one Django served it as: a deactivated user's or a stale
+  session is logged as anonymous. What one request can store is capped.
 - Removed: the 0.0.x migrations, `AccessLog.from_request`, `UserAgentUtil`,
   `migrate_user_agents`, and the sampling flags `in_always_log_urls` and `in_sample_urls`.

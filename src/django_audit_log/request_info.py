@@ -1,7 +1,7 @@
 """Copy what is to be stored out of a request into a ``RequestRecord``.
 
-Nothing here touches the database, except that reading ``request.user`` loads the user
-the first time (Django's own lazy load, which most views have already done). Every
+Nothing here touches the database, except loading the session and the user when the
+view has not already done so. Every
 ``AUDIT_LOG_STORE_*`` switch is applied here, so a writer only ever sees what may be
 stored.
 """
@@ -11,11 +11,14 @@ from __future__ import annotations
 import ipaddress
 import logging
 import re
+from itertools import chain
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
-from django.contrib.auth import SESSION_KEY, get_user_model
+from django.conf import settings as django_settings
+from django.contrib.auth import BACKEND_SESSION_KEY, HASH_SESSION_KEY, SESSION_KEY, get_user_model, load_backend
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare
 from django.utils.functional import SimpleLazyObject, empty
 
 from django_audit_log.models import LogSessionKey
@@ -41,6 +44,8 @@ MAX_TEXT = 2048
 # Form and query fields kept per request part, and values kept per field.
 MAX_FIELDS = 100
 FIELDS_LEFT_OUT = "[fields left out]"
+# Characters of names and values kept per request part (query string, form post).
+MAX_PART_TEXT = 16_384
 
 
 # LogUser.user_name's column; a custom user model can allow longer names.
@@ -110,22 +115,36 @@ def is_sensitive(name: str, patterns: tuple[str, ...]) -> bool:
 def scrub(query: QueryDict, patterns: tuple[str, ...]) -> dict[str, Any]:
     """A plain dict of the fields, with sensitive ones replaced by ``[scrubbed]``.
 
-    A field with one value is stored as that value, one with several as a list. Names
-    and values are cut to ``MAX_TEXT``, and at most ``MAX_FIELDS`` fields and
-    ``MAX_FIELDS`` values per field are kept, so a client cannot store megabytes per
-    request; a cut part says how many fields it left out under ``FIELDS_LEFT_OUT``.
+    A field with one value is stored as that value, one with several as a list. So that a
+    client cannot store megabytes per request, names and values are cut to ``MAX_TEXT``,
+    at most ``MAX_FIELDS`` fields and ``MAX_FIELDS`` values per field are kept, and the
+    names and values kept add up to at most ``MAX_PART_TEXT`` characters; the value that
+    crosses that line is cut, and the fields after it are left out. A cut part says how
+    many fields it left out under ``FIELDS_LEFT_OUT``; a client field of that name is
+    left out too.
     """
     result: dict[str, Any] = {}
-    fields = list(query.lists())
-    for name, values in fields[:MAX_FIELDS]:
+    budget = MAX_PART_TEXT
+    left_out = 0
+    for name, values in query.lists():
         key = clean_text(name, MAX_TEXT)
+        if len(result) >= MAX_FIELDS or key == FIELDS_LEFT_OUT or len(key) >= budget:
+            left_out += 1
+            continue
+        budget -= len(key)
         if is_sensitive(name, patterns):
             result[key] = SCRUBBED
-        else:
-            cleaned = [clean_text(value, MAX_TEXT) for value in values[:MAX_FIELDS]]
-            result[key] = cleaned[0] if len(cleaned) == 1 else cleaned
-    if len(fields) > MAX_FIELDS:
-        result[FIELDS_LEFT_OUT] = len(fields) - MAX_FIELDS
+            continue
+        cleaned = []
+        for value in values[:MAX_FIELDS]:
+            if budget <= 0:
+                break
+            kept = clean_text(value, min(MAX_TEXT, budget))
+            budget -= len(kept)
+            cleaned.append(kept)
+        result[key] = cleaned[0] if len(cleaned) == 1 else cleaned
+    if left_out:
+        result[FIELDS_LEFT_OUT] = left_out
     return result
 
 
@@ -184,36 +203,68 @@ def session_key_hash(request: HttpRequest) -> str | None:
     """The HMAC of the session's key, for a session that exists.
 
     Until a session is loaded, ``session_key`` is whatever the client's cookie says.
-    Loading it (``keys()``) clears the key when no such session exists, so a made-up
-    cookie is not recorded as a session.
+    Loading it (``keys()``) clears the key when the database or cache has no such session,
+    but the signed-cookie backend keeps a made-up cookie as the key, with no data. So a
+    session with no data is recorded only if its backend says it exists (a saved empty
+    session does; the signed-cookie backend never says so).
     """
     session = getattr(request, "session", None)
     if session is None:
         return None
-    session.keys()
+    holds_data = bool(session.keys())
     key = session.session_key
-    return LogSessionKey.hash_key(key) if key else None
+    if not key:
+        return None
+    if not holds_data and not session.exists(key):
+        return None
+    return LogSessionKey.hash_key(key)
 
 
 def user_of(request: HttpRequest, user: Any) -> Any:
     """The signed-in user, read without side effects on the response.
 
-    When nothing in the request has loaded ``request.user`` yet, loading it now could
-    change the session: after a SECRET_KEY rotation, Django gives the session a new key
-    when it loads the user, but the session cookie has already been written to the
-    response, so the user would be signed out. Instead, the user's id is read from the
-    session and the user looked up by it. That skips Django's check that the session's
-    password hash is current, so a session made stale by a password change is still
-    attributed to its user; such a request was not served as that user.
+    When Django's authentication middleware set ``request.user`` and nothing has loaded it
+    yet, loading it now could change the session: after a SECRET_KEY rotation Django gives
+    the session a new key when it loads the user, but the session cookie has already been
+    written to the response, so the user would be signed out. Instead ``session_user``
+    makes the same checks as Django without touching the session.
+
+    A lazy user set by other middleware (a token header, say) is loaded as usual.
     """
     if not isinstance(user, SimpleLazyObject) or user._wrapped is not empty:
         return user
+    if getattr(user.__dict__.get("_setupfunc"), "__module__", None) != "django.contrib.auth.middleware":
+        return user
     session = getattr(request, "session", None)
-    user_id = session.get(SESSION_KEY) if session is not None else None
-    if user_id is None:
+    return session_user(session) if session is not None else None
+
+
+def session_user(session: Any) -> Any:
+    """The user Django's ``get_user`` would give for this session, or None; the session is
+    left as it was.
+
+    The same checks as Django, in the same order: the session names a backend that is
+    still in ``AUTHENTICATION_BACKENDS``; that backend's ``get_user`` returns the user
+    (Django's own backend refuses an inactive one); and the session's password hash
+    matches the user's, under the current SECRET_KEY or one of its fallbacks. Where Django
+    would give the session a new key or empty it, this only answers.
+    """
+    try:
+        user_id = get_user_model()._meta.pk.to_python(session[SESSION_KEY])
+        backend_path = session[BACKEND_SESSION_KEY]
+    except KeyError:
         return None
-    model = get_user_model()
-    return model._default_manager.filter(pk=model._meta.pk.to_python(user_id)).first()
+    if backend_path not in django_settings.AUTHENTICATION_BACKENDS:
+        return None
+    user = load_backend(backend_path).get_user(user_id)
+    if user is None or not hasattr(user, "get_session_auth_hash"):
+        return user
+    session_hash = session.get(HASH_SESSION_KEY)
+    if not session_hash:
+        return None
+    # Like Django, the fallback keys' hashes are only worked out when the current one fails.
+    hashes = chain([user.get_session_auth_hash()], user.get_session_auth_fallback_hash())
+    return user if any(constant_time_compare(session_hash, known) for known in hashes) else None
 
 
 def user_fields(user: AbstractBaseUser | AnonymousUser | None, store_username: bool) -> tuple[str | None, str]:

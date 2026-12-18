@@ -191,6 +191,19 @@ def test_session_key_is_stored_as_its_hash():
     assert key not in stored
 
 
+@pytest.mark.django_db
+def test_saved_empty_session_is_stored():
+    """Sites give anonymous visitors a session key with nothing in it; it still groups
+    their requests."""
+    request = factory.get("/")
+    request.session = SessionStore()
+    request.session.create()
+    key = request.session.session_key
+    assert key is not None
+    request.session = SessionStore(session_key=key)
+    assert record(request).session_key_hash == LogSessionKey.hash_key(key)
+
+
 def test_no_session_no_hash():
     assert record(factory.get("/")).session_key_hash is None
 
