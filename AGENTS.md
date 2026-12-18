@@ -6,8 +6,8 @@
   5.2 and 6.x, and the package build. Run it before every push.
 - `just test`: the tests on SQLite. `just test-pg <container-name> <port>`: on Postgres in
   a container, stopped afterwards.
-- `just makemigrations`: after changing `models.py`. There is one migration, `0001`, until
-  1.0.0 is released; until then, regenerate it rather than adding `0002`.
+- `just makemigrations`: after changing `models.py`. 1.0.0b1 is installed on staging sites,
+  so `0001` is fixed: a change to the tables is a new migration, `0002` onwards.
 
 ## Layout
 

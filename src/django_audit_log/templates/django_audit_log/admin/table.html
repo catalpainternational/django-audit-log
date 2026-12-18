@@ -1,0 +1,13 @@
+{% comment %}A plain table for the audit log admin. Cells are escaped by the template engine.{% endcomment %}
+{% if rows %}
+<table class="dal-table">
+  <thead><tr>{% for header in headers %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>{% for cell in row %}<td>{% if cell.url %}<a href="{{ cell.url }}">{{ cell.text }}</a>{% else %}{{ cell }}{% endif %}</td>{% endfor %}</tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="dal-note">{{ empty }}</p>
+{% endif %}

@@ -1,0 +1,20 @@
+{% extends "admin/change_form.html" %}
+{% comment %}
+Buttons sit in the object tools, outside the page's main form. A "danger" button links to
+a confirmation page; any other is its own small form that posts. Either way it reaches one
+of the model admin's own URLs, whose view checks the permission again.
+{% endcomment %}
+{% block object-tools-items %}
+  {% for button in audit_log_buttons %}
+  <li>
+    {% if button.style == "danger" %}
+    <a href="{{ button.url }}" class="dal-button dal-danger">{{ button.label }}</a>
+    {% else %}
+    <form method="post" action="{{ button.url }}" class="dal-button-form">{% csrf_token %}
+      <button type="submit" class="dal-button">{{ button.label }}</button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+  {{ block.super }}
+{% endblock %}

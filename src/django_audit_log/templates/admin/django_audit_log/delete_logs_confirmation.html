@@ -1,0 +1,25 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'django_audit_log/admin.css' %}">{% endblock %}
+{% block bodyclass %}{{ block.super }} app-{{ opts.app_label }} model-{{ opts.model_name }} delete-confirmation{% endblock %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+  &rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+  &rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+  &rsaquo; <a href="{{ change_url }}">{{ object|truncatewords:"18" }}</a>
+  &rsaquo; Delete its logs
+</div>
+{% endblock %}
+{% block content %}
+<p>
+  {% if count > count_cap %}More than {{ count_cap }}{% else %}{{ count }}{% endif %}
+  access log rows belong to {{ opts.verbose_name }} &ldquo;{{ object }}&rdquo;. Deleting them cannot be undone.
+</p>
+<form method="post">{% csrf_token %}
+  <div>
+    <input type="submit" value="Yes, delete them">
+    <a href="{{ change_url }}" class="button cancel-link">No, go back</a>
+  </div>
+</form>
+{% endblock %}

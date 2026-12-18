@@ -1,0 +1,30 @@
+/* The one stylesheet for the audit log admin pages. Colours come from the admin's own
+   variables, so dark mode and site themes apply. */
+
+.dal-charts { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 0.5rem 0 1rem; }
+.dal-chart { flex: 1 1 18rem; min-width: 16rem; }
+.dal-chart h3 { margin: 0 0 0.5rem; }
+.dal-chart table { width: 100%; }
+.dal-chart th { font-weight: normal; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dal-chart meter { width: 100%; min-width: 6rem; }
+.dal-number { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dal-note { color: var(--body-quiet-color); }
+
+.dal-table { width: 100%; }
+.dal-table td { overflow-wrap: anywhere; }
+
+.dal-summary { margin-bottom: 1rem; }
+.dal-summary > summary { cursor: pointer; font-weight: bold; margin-bottom: 0.5rem; }
+
+.dal-raw { font-family: var(--font-family-monospace); overflow-wrap: anywhere; }
+
+.object-tools .dal-button-form { display: inline; margin: 0; }
+.object-tools .dal-button {
+    display: block; border: 0; cursor: pointer; font: inherit;
+    padding: 3px 12px; border-radius: 15px; font-size: 0.6875rem; font-weight: 400;
+    letter-spacing: 0.5px; text-transform: uppercase;
+    background: var(--object-tools-bg); color: var(--object-tools-fg);
+}
+.object-tools .dal-button:hover, .object-tools .dal-button:focus { background: var(--object-tools-hover-bg); }
+.object-tools a.dal-danger { background: var(--delete-button-bg); }
+.object-tools a.dal-danger:hover, .object-tools a.dal-danger:focus { background: var(--delete-button-hover-bg); }
