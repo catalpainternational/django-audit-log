@@ -1,0 +1,13 @@
+{% extends "admin/actions.html" %}
+{% load i18n %}
+{% comment %}Django's own action bar, except that "Select all" names a capped count as "10000+".{% endcomment %}
+{% block actions-counter %}
+{% if cl.paginator.count_is_capped and actions_selection_counter %}
+    <span class="action-counter" data-actions-icnt="{{ cl.result_list|length }}" aria-live="polite" aria-atomic="true">{{ selection_note }}</span>
+    <span class="all hidden">All {{ cl.paginator.count|add:"-1" }}+ selected</span>
+    <span class="question hidden">
+        <a role="button" href="#">Select all {{ cl.paginator.count|add:"-1" }}+ {{ module_name }}</a>
+    </span>
+    <span class="clear hidden"><a role="button" href="#">{% translate "Clear selection" %}</a></span>
+{% else %}{{ block.super }}{% endif %}
+{% endblock %}

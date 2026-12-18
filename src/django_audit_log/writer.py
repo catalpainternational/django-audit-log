@@ -16,7 +16,7 @@ import threading
 from typing import TYPE_CHECKING, Any
 
 from asgiref.sync import sync_to_async
-from django.db import IntegrityError, connection, transaction
+from django.db import IntegrityError, connections, router, transaction
 
 from django_audit_log.conf import get_user_agent_parser
 from django_audit_log.models import AccessLog, LogIpAddress, LogPath, LogSessionKey, LogUser, LogUserAgent, sha256_hex
@@ -83,7 +83,7 @@ class DatabaseWriter:
         """Insert the records, retrying once with fresh ids if a remembered one is gone."""
         # Inside a transaction the foreign keys are only checked at its commit, too late to
         # retry, so remembered ids are not trusted there.
-        trust = not connection.in_atomic_block
+        trust = not connections[router.db_for_write(AccessLog)].in_atomic_block
         try:
             self._insert(records, trust_remembered=trust)
         except IntegrityError:
@@ -97,7 +97,7 @@ class DatabaseWriter:
         if len(rows) == 1:
             rows[0].save(force_insert=True)
             return
-        with transaction.atomic():
+        with transaction.atomic(using=router.db_for_write(AccessLog)):
             AccessLog.objects.bulk_create(rows)
 
     def row_for(self, record: RequestRecord, *, trust_remembered: bool = True) -> AccessLog:
