@@ -8,6 +8,9 @@
   a container, stopped afterwards.
 - `just makemigrations`: after changing `models.py`. 1.0.0b1 is installed on staging sites,
   so `0001` is fixed: a change to the tables is a new migration, `0002` onwards.
+- Releasing: set `version` in pyproject.toml and the CHANGELOG heading, merge, tag `v<version>`
+  on main, and publish a GitHub release for the tag (mark betas as pre-releases).
+  `.github/workflows/release.yml` then uploads it to PyPI; no token is kept anywhere.
 
 ## Layout
 
